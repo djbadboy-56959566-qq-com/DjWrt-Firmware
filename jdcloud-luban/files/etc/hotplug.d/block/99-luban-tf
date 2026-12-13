@@ -1,0 +1,11 @@
+#!/bin/sh
+# TF card inserted while running: check for overlay auto-expansion.
+# Blank/prepared cards expand automatically (with reboot); a card with
+# data is left untouched pending SSH confirmation.
+
+[ "$ACTION" = "add" ] || exit 0
+case "$DEVNAME" in
+	mmcblk[0-9]|mmcblk[0-9]p[0-9]*)
+		(sleep 3; /usr/sbin/luban-tf-expand check) >/dev/null 2>&1 &
+		;;
+esac
