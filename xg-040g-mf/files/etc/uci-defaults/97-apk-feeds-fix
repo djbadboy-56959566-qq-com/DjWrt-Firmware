@@ -1,0 +1,7 @@
+#!/bin/sh
+# 修复 apk 软件源：官方源换南京大学镜像，删除 3 个 404 死源（video/pon_drivers/pon_userspace）
+[ -f /etc/apk/repositories.d/distfeeds.list ] || exit 0
+sed -i 's|https://downloads.immortalwrt.org|https://mirror.nju.edu.cn/immortalwrt|g' /etc/apk/repositories.d/distfeeds.list
+sed -i '/video/d; /pon_drivers/d; /pon_userspace/d' /etc/apk/repositories.d/distfeeds.list
+apk update || true
+exit 0

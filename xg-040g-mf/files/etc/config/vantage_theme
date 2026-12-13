@@ -1,0 +1,2 @@
+config appearance 'appearance'
+    option theme 'light'

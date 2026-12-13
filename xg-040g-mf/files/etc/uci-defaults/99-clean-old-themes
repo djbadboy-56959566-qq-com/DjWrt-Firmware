@@ -1,0 +1,55 @@
+#!/bin/sh
+# Remove leftover old themes Aurora / FanchmWrt at first boot (user 2026-12-07 v4).
+# Background: the user flashed v3 with keep-settings, so Aurora and FanchmWrt
+# survived in the overlay even though neither is in the v3/v4 image.
+# Removing them from the build alone would NOT clean a keep-settings flash,
+# so this script removes them on first boot. It runs once (uci-defaults
+# scripts are deleted after exit 0) and needs no network: apk del of an
+# installed package works offline.
+# Package names: luci-theme-aurora is confirmed; FanchmWrt's package name
+# was never confirmed upstream, so try both luci-theme-fanchmwrt and
+# luci-theme-fanchm, and delete the theme directories by name regardless.
+LOG=/tmp/clean-old-themes.log
+log() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"
+  logger -t clean-old-themes "$*"
+}
+removed=0
+for pkg in luci-theme-aurora luci-theme-fanchmwrt luci-theme-fanchm; do
+  if apk info -e "$pkg" >/dev/null 2>&1; then
+    if apk del "$pkg" >> "$LOG" 2>&1; then
+      log "removed package $pkg"
+      removed=1
+    else
+      log "apk del $pkg failed (kept, will not retry on next boot)"
+    fi
+  fi
+done
+for dir in aurora fanchmwrt fanchm; do
+  if [ -d "/www/luci-static/$dir" ]; then
+    rm -rf "/www/luci-static/$dir"
+    log "removed /www/luci-static/$dir"
+    removed=1
+  fi
+done
+# If the saved theme itself was one of the removed ones, fall back to Argon
+# (the v4 default); otherwise leave the user's current theme untouched.
+cur="$(uci -q get luci.main.mediaurlbase 2>/dev/null)"
+case "$cur" in
+  *aurora*|*fanchm*)
+    uci set luci.main.mediaurlbase='/luci-static/argon'
+    uci commit luci
+    log "current theme was $cur, switched back to Argon"
+    ;;
+esac
+# Also drop stale theme registrations, if any
+for name in Aurora FanchmWrt Fanchm; do
+  uci -q delete "luci.themes.$name" 2>/dev/null && log "removed luci.themes.$name"
+done
+uci commit luci 2>/dev/null || true
+if [ "$removed" = 1 ]; then
+  log "old-theme cleanup done"
+else
+  log "no old Aurora/FanchmWrt theme found, nothing to do"
+fi
+exit 0

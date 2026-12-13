@@ -1,0 +1,53 @@
+#!/bin/sh
+# Auto-install Nikki Concord at first boot (user 2026-12-06 v2, improved 2026-12-06 v3).
+# - If not installed and the .apk is present, install it (up to 3 attempts).
+# - Fresh install only: clear the dashboard API secret so zashboard opens directly.
+# - Keep-config upgrade: existing /etc/config/nikkic is preserved (apk keeps modified configs; backup/restore as safety net).
+# - Logs to both the system log (logger) and /tmp/nikki-autoinstall.log; apk add output is captured.
+# - Exit 1 on total failure: OpenWrt's boot script only deletes uci-defaults
+#   scripts that exit 0, so a non-zero exit keeps this script for the next boot.
+# - yq is compiled into the firmware (v3), so no network download is needed at install time.
+[ -x /etc/init.d/nikkic ] && exit 0
+[ -f /root/luci-app-nikki-concord.apk ] || exit 0
+LOG=/tmp/nikki-autoinstall.log
+log() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"
+  logger -t nikki-autoinstall "$*"
+}
+log "installing luci-app-nikki-concord"
+fresh=1
+[ -f /etc/config/nikkic ] && fresh=0
+[ "$fresh" = 0 ] && cp /etc/config/nikkic /tmp/nikkic.bak
+ok=0
+i=1
+while [ "$i" -le 3 ]; do
+  if apk add --allow-untrusted /root/luci-app-nikki-concord.apk >> "$LOG" 2>&1; then
+    ok=1
+    break
+  fi
+  log "apk add attempt $i/3 failed, retrying in 10s"
+  sleep 10
+  i=$((i + 1))
+done
+if [ "$ok" = 1 ]; then
+  if [ "$fresh" = 1 ]; then
+    if uci -q get nikkic.mixin >/dev/null 2>&1; then
+      uci set nikkic.mixin.api_secret=''
+      uci commit nikkic
+    fi
+    log "fresh install: API secret cleared"
+  else
+    if [ -f /tmp/nikkic.bak ] && ! cmp -s /tmp/nikkic.bak /etc/config/nikkic; then
+      cp /tmp/nikkic.bak /etc/config/nikkic
+      log "restored /etc/config/nikkic from backup"
+    fi
+  fi
+  rm -f /root/luci-app-nikki-concord.apk
+  /etc/init.d/nikkic enable 2>/dev/null
+  /etc/init.d/nikkic start 2>/dev/null || true
+  log "installed OK"
+  exit 0
+else
+  log "apk add failed after 3 attempts, .apk kept in /root/ for manual install; script kept for next boot"
+  exit 1
+fi
