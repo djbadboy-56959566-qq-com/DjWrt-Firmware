@@ -1,0 +1,229 @@
+#!/bin/sh
+# luban-tf-expand -- TF card overlay expansion (extroot) for JDCloud Luban.
+#
+# Behaviour (user decision 2026-12-13: insert TF card -> auto expand):
+#   * Card already prepared (ext4 partition labelled LUBAN_OVERLAY):
+#     configure extroot and reboot into it. Overlay contents are copied
+#     over first if the card has none yet, so config/plugins survive.
+#   * Blank card (no partition table, no filesystem): partition, format
+#     ext4, migrate overlay, reboot. Fully automatic.
+#   * Card with existing partitions/filesystems (may hold data): NEVER
+#     formatted silently. Status is written to /tmp/luban-tf-status and
+#     nothing is touched until the user confirms over SSH:
+#         luban-tf-expand confirm-format
+#     That erases the whole card, then expands as above.
+#   * Already running from TF overlay: nothing to do.
+#
+# Triggered at boot (/etc/init.d/luban-tf) and on card insert
+# (hotplug.d/block). A reboot counter in the internal overlay stops
+# reboot loops if extroot mounting ever fails.
+
+LABEL="LUBAN_OVERLAY"
+STATUS_FILE="${LUBAN_TF_STATUS:-/tmp/luban-tf-status}"
+LOCK_DIR="${LUBAN_TF_LOCK:-/tmp/luban-tf-expand.lock}"
+REBOOT_COUNT_FILE="/etc/luban-tf-reboots"
+MNT="/tmp/luban-tf-mnt"
+
+log() {
+	logger -t luban-tf "$*" 2>/dev/null
+	echo "luban-tf: $*"
+}
+
+status() {
+	echo "$1" > "$STATUS_FILE" 2>/dev/null
+	log "$1"
+}
+
+find_device() {
+	if [ -n "${LUBAN_TF_DEVICE:-}" ]; then
+		echo "$LUBAN_TF_DEVICE"
+		return
+	fi
+	local d
+	for d in /dev/mmcblk0 /dev/mmcblk1; do
+		[ -b "$d" ] && { echo "$d"; return; }
+	done
+}
+
+block_info() {
+	if [ -n "${LUBAN_TF_BLOCK_INFO_FILE:-}" ]; then
+		cat "$LUBAN_TF_BLOCK_INFO_FILE"
+	else
+		block info 2>/dev/null
+	fi
+}
+
+overlay_device() {
+	if [ -n "${LUBAN_TF_OVERLAY_DEV:-}" ]; then
+		echo "$LUBAN_TF_OVERLAY_DEV"
+	else
+		awk '$2 == "/overlay" { print $1; exit }' /proc/mounts
+	fi
+}
+
+# Echo one of: already-extroot prepared format-blank wait-confirm no-card
+decide() {
+	local dev="$1" info="$2" base part_lines disk_line
+	case "$(overlay_device)" in
+		*mmcblk*) echo already-extroot; return ;;
+	esac
+	[ -n "$dev" ] || { echo no-card; return; }
+	base="$(basename "$dev")"
+	part_lines="$(echo "$info" | grep -E "^/dev/${base}p[0-9]+:" || true)"
+	disk_line="$(echo "$info" | grep -E "^/dev/${base}:" || true)"
+	if echo "$part_lines" | grep -q "LABEL=\"$LABEL\"" && \
+	   echo "$part_lines" | grep -q 'TYPE="ext4"'; then
+		echo prepared; return
+	fi
+	if [ -n "$part_lines" ]; then
+		# Any existing partition may hold data: never auto-format.
+		echo wait-confirm; return
+	fi
+	if [ -z "$disk_line" ] && [ -z "${LUBAN_TF_BLOCK_INFO_FILE:-}" ] && [ ! -b "$dev" ]; then
+		echo no-card; return
+	fi
+	if echo "$disk_line" | grep -qE 'TYPE="[^"]+"'; then
+		echo wait-confirm
+	else
+		echo format-blank
+	fi
+}
+
+partition_with_label() {
+	echo "$1" | grep "LABEL=\"$LABEL\"" | head -n 1 | cut -d: -f1
+}
+
+uuid_of() {
+	# $1 = block info text, $2 = device
+	echo "$1" | grep -E "^$2:" | sed -n 's/.*UUID="\([^"]*\)".*/\1/p' | head -n 1
+}
+
+migrate_and_reboot() {
+	local part="$1" uuid="$2" count
+	[ -n "$part" ] && [ -n "$uuid" ] || { status "error: cannot find TF partition/UUID"; return 1; }
+	mkdir -p "$MNT"
+	if ! mount -t ext4 "$part" "$MNT"; then
+		status "error: mount $part failed"
+		return 1
+	fi
+	if [ ! -f "$MNT/.luban-extroot" ]; then
+		log "copying overlay to TF card $part"
+		if ! tar -C /overlay -cf - . | tar -C "$MNT" -xf -; then
+			umount "$MNT"
+			status "error: overlay copy failed, TF card untouched beyond format"
+			return 1
+		fi
+		touch "$MNT/.luban-extroot"
+	fi
+	sync
+	umount "$MNT"
+
+	uci -q batch <<-EOF
+		delete fstab.overlay
+		set fstab.overlay='mount'
+		set fstab.overlay.uuid='$uuid'
+		set fstab.overlay.target='/overlay'
+		set fstab.overlay.enabled='1'
+		commit fstab
+	EOF
+
+	count="$(cat "$REBOOT_COUNT_FILE" 2>/dev/null || echo 0)"
+	case "$count" in *[!0-9]*|'') count=0 ;; esac
+	if [ "$count" -ge 2 ]; then
+		status "error: extroot reboot already tried $count times, not rebooting again; check TF card"
+		return 1
+	fi
+	echo $((count + 1)) > "$REBOOT_COUNT_FILE"
+	status "TF overlay ready on $part, rebooting into expanded overlay"
+	sync
+	reboot
+}
+
+format_card() {
+	local dev="$1" part info uuid p
+	for p in "$dev"p*; do
+		[ -b "$p" ] && umount "$p" 2>/dev/null
+	done
+	log "partitioning and formatting $dev as ext4 ($LABEL)"
+	printf 'o\nn\np\n1\n\n\nw\n' | fdisk "$dev" >/dev/null 2>&1
+	sleep 2
+	blockdev --rereadpt "$dev" 2>/dev/null
+	sleep 1
+	part="${dev}p1"
+	if [ ! -b "$part" ]; then
+		status "error: partition $part did not appear after fdisk"
+		return 1
+	fi
+	if ! mkfs.ext4 -F -L "$LABEL" "$part" >/dev/null 2>&1; then
+		status "error: mkfs.ext4 $part failed"
+		return 1
+	fi
+	sleep 1
+	info="$(block info 2>/dev/null)"
+	uuid="$(uuid_of "$info" "$part")"
+	migrate_and_reboot "$part" "$uuid"
+}
+
+main() {
+	local cmd="${1:-check}" dev info action part uuid
+	dev="$(find_device)"
+	info="$(block_info)"
+	action="$(decide "$dev" "$info")"
+
+	if [ -n "${LUBAN_TF_DRY_RUN:-}" ]; then
+		if [ "$cmd" = "confirm-format" ] && [ "$action" = "wait-confirm" ]; then
+			echo format-confirmed
+		else
+			echo "$action"
+		fi
+		return 0
+	fi
+
+	case "$cmd" in
+		status)
+			echo "device: ${dev:-none}"
+			echo "action: $action"
+			[ -f "$STATUS_FILE" ] && cat "$STATUS_FILE"
+			return 0
+			;;
+		check|confirm-format) ;;
+		*)
+			echo "usage: luban-tf-expand [check|status|confirm-format]" >&2
+			return 2
+			;;
+	esac
+
+	if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+		log "another run is in progress"
+		return 0
+	fi
+	trap 'rmdir "$LOCK_DIR" 2>/dev/null' EXIT INT TERM
+
+	case "$action" in
+		already-extroot)
+			echo 0 > "$REBOOT_COUNT_FILE" 2>/dev/null
+			status "already running from TF overlay ($(overlay_device))"
+			;;
+		no-card)
+			status "no TF card detected"
+			;;
+		prepared)
+			part="$(partition_with_label "$info")"
+			uuid="$(uuid_of "$info" "$part")"
+			migrate_and_reboot "$part" "$uuid"
+			;;
+		format-blank)
+			format_card "$dev"
+			;;
+		wait-confirm)
+			if [ "$cmd" = "confirm-format" ]; then
+				log "user confirmed: erasing $dev for overlay expansion"
+				format_card "$dev"
+			else
+				status "TF card $dev has existing partitions/data, NOT formatted. To erase it and expand overlay, SSH in and run: luban-tf-expand confirm-format"
+			fi
+			;;
+	esac
+}
+
+main "$@"
