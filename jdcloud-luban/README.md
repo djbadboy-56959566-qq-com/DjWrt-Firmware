@@ -3,7 +3,10 @@
 - 基础：Kwrt 25.12.5（ramips/mt7621，内核 6.12.94）原样复刻，设备标识 `jdcloud,luban`
 - 主题：Argon + Maofan，去 Bootstrap
 - 精简：砍 ZeroTier 及基本用不上的包
-- HomeProxy：菜单编进固件；仅当开启 HomeProxy 时才下载 sing-box-tiny 内核到内存运行
+- 两个版本：pure 纯净版（不集成 HomeProxy）/ homeproxy 下载内核版
+  （菜单编进固件；仅当开启 HomeProxy 时才下载 sing-box-tiny 内核到内存运行）
+- TF 卡自动扩容（两版）：插空白卡自动扩 overlay 并重启生效；有数据卡
+  不自动格式化，SSH 执行 `luban-tf-expand confirm-format` 确认后清空扩容
   - 下载顺序：Kwrt 官方源直连 → GitHub 镜像 + gh-proxy.com → gh.2i.gs → gh-proxy.org → ghfast.top
   - SHA256 校验通过才启动；下载失败局域网保持直连，退避重试
 
@@ -48,6 +51,9 @@ BBR、MT7915 无线、硬件流加速、root/root、Asia/Shanghai。
 | `device/jdcloud_luban.mk` | 设备定义（IMAGE_SIZE 16000k，SUPPORTED_DEVICES jdcloud,luban） |
 | `package/sing-box-dummy/` | sing-box 占位包源码（满足 HomeProxy 依赖，真内核不进镜像） |
 | `files/usr/sbin/homeproxy-core-fetch` | HomeProxy 内核下载脚本（仅开启时下载、源顺序、校验换源、退避重试） |
+| `files/usr/sbin/luban-tf-expand` | TF 卡 overlay 自动扩容（空白卡自动、有数据卡确认后格式化） |
+| `files/etc/init.d/luban-tf` + `files/etc/hotplug.d/block/99-luban-tf` | 开机/插卡触发 TF 扩容检查 |
+| `tests/test-luban-tf-expand.sh` | TF 扩容决策 mock 测试 |
 | `files/etc/init.d/homeproxy-core` | 开机钩子（HomeProxy 开启才触发下载，关闭不下载） |
 | `files/etc/uci-defaults/99-zz-luban-settings` | 默认设置（Argon 默认、流加速、时区） |
 | `tests/test-homeproxy-core-fetch.sh` | 下载脚本 mock 测试（源顺序/校验失败换源/enabled 判断） |
@@ -61,14 +67,17 @@ BBR、MT7915 无线、硬件流加速、root/root、Asia/Shanghai。
 
 ```sh
 # 需要 OpenWrt 常规构建依赖（build-essential、git、python3 等）
-jdcloud-luban/build.sh ./build-work
-# 产物在 build-work/artifacts/（sysupgrade + initramfs + 配置 + manifest）
-python3 jdcloud-luban/tools/verify-firmware.py build-work/artifacts/*sysupgrade.bin
+VARIANT=homeproxy jdcloud-luban/build.sh ./build-work
+VARIANT=pure jdcloud-luban/build.sh ./build-work
+# 产物在 build-work/artifacts/<variant>/（sysupgrade + initramfs + 配置 + manifest）
+python3 jdcloud-luban/tools/verify-firmware.py build-work/artifacts/homeproxy/*sysupgrade.bin homeproxy
+python3 jdcloud-luban/tools/verify-firmware.py build-work/artifacts/pure/*sysupgrade.bin pure
 sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
+sh jdcloud-luban/tests/test-luban-tf-expand.sh
 ```
 
 ## HomeProxy 内核镜像
 
-sing-box-tiny 1.13.21 ipk 镜像在本仓库 Release
-`jdcloud-luban-sing-box-tiny-1.13.21`，供加速前缀下载；
-固件产物 Release 为草稿（tag `jdcloud-luban-*`），确认后再正式发布。
+sing-box-tiny 1.13.21 ipk 镜像是鲁班固件 Release（tag
+`jdcloud-luban-<日期>`）的附件，供加速前缀下载；一个型号一个发行版，
+两版固件同在该发行版，文件名以 pure/homeproxy 区分。
