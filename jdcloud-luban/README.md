@@ -25,7 +25,7 @@
 - filemanager、wizard、wifihistory、advancedplus、syscontrol、fan
 - ext4/mmc 驱动、ds-lite、swconfig、coremark、htop
 
-保留：turboacc、upnp、timedreboot、dnsmasq-full、curl、zram-swap、
+保留：硬件流加速+fullcone（turboacc 菜单包上游 feed 已无）、upnp、timedreboot、dnsmasq-full、curl、zram-swap、
 BBR、MT7915 无线、硬件流加速、root/root、Asia/Shanghai。
 
 ## 使用方法

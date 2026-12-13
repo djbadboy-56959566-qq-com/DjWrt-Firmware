@@ -11,7 +11,7 @@ ramips/mt7621，设备 `jdcloud_luban`（compatible `jdcloud,luban`，
   app-package-manager、中文语言包；网页服务用 uhttpd
 - 主题：**Argon（默认）+ Maofan**，去掉 Bootstrap
 - 应用：**HomeProxy**（菜单进固件，内核内存下载，见 README）、
-  turboacc、upnp、timedreboot
+  硬件流加速+fullcone（turboacc 菜单包上游 feed 已无）、upnp、timedreboot
 - 系统：dnsmasq-full、curl、ca-bundle、zram-swap、kmod-tcp-bbr、
   kmod-mt7915e + mt7915 固件、wpad-mini、block-mount、resolveip
 - HomeProxy 小依赖：kmod-inet-diag、kmod-tun、kmod-nft-tproxy、

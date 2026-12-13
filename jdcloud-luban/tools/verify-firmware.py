@@ -29,12 +29,22 @@ def main(path):
     if len(data) >= LIMIT:
         rc |= fail("image too big")
 
-    m = re.search(rb'\{[^{}]*"supported_devices"[^{}]*\}', data)
-    if not m:
+    # fwtool metadata: JSON object before the FWx0 trailer, with a nested
+    # "version" object, so a flat regex cannot capture it.
+    meta = None
+    i = data.find(b'"metadata_version"')
+    if i >= 0:
+        start = data.rfind(b"{", 0, i)
+        end = data.find(b"\nFWx0", i)
+        if start >= 0 and end > start:
+            try:
+                meta = json.loads(data[start:end])
+            except Exception as e:  # noqa: BLE001
+                rc |= fail(f"metadata parse: {e}")
+    if meta is None:
         rc |= fail("fwtool metadata not found")
     else:
         try:
-            meta = json.loads(m.group(0))
             print("metadata:", json.dumps(meta, ensure_ascii=False))
             devs = meta.get("supported_devices") or meta.get("new_supported_devices") or []
             if not any("jdcloud,luban" in d for d in devs):

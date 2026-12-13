@@ -35,7 +35,12 @@ for want in \
 	CONFIG_PACKAGE_luci-app-homeproxy=y \
 	CONFIG_PACKAGE_luci-theme-argon=y \
 	CONFIG_PACKAGE_luci-theme-maofan=y \
-	CONFIG_PACKAGE_sing-box=y; do
+	CONFIG_PACKAGE_sing-box=y \
+	CONFIG_PACKAGE_kmod-nft-offload=y \
+	CONFIG_PACKAGE_kmod-nft-fullcone=y \
+	CONFIG_PACKAGE_luci-app-upnp=y \
+	CONFIG_PACKAGE_luci-app-timedreboot=y \
+	CONFIG_PACKAGE_my-default-settings=y; do
 	grep -qx "$want" .config || { echo "config missing $want"; grep -E 'jdcloud|homeproxy|argon|maofan|sing-box' .config; exit 1; }
 done
 for unwanted in CONFIG_PACKAGE_luci-theme-bootstrap=y CONFIG_PACKAGE_zerotier=y; do

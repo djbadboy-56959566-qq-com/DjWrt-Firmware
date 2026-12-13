@@ -24,7 +24,8 @@ grep -q 'package/opkg/host/compile' package/Makefile
 
 echo "== Kwrt common patches (selected, as in kiddin9/Kwrt 25.12)"
 for p in default-packages disable-seccomp-ujail dnsmasq nftables \
-	 wifi-scripts luci_mk curl base-files; do
+	 wifi-scripts luci_mk curl base-files autoreconf cmake rootfs \
+	 getcwd-fix package kernel-defaults feeds; do
 	f="$KWRT/devices/common/patches/$p.patch"
 	[ -f "$f" ] || { echo "missing Kwrt patch $f"; exit 1; }
 	patch --no-backup-if-mismatch -p1 -F 1 -i "$f"
