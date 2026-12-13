@@ -17,6 +17,10 @@ sed -i 's?git.openwrt.org/\(project\|feed\)?github.com/openwrt?g' feeds.conf.def
 # kiddin9 first (force) so its LuCI/HomeProxy/themes win, then the rest.
 ./scripts/feeds install -a -p kiddin9 -f
 ./scripts/feeds install -a
+# kiddin9 opkg overrides core package/system/opkg; point package compile at
+# the feed alias target, exactly as Kwrt devices/common/diy.sh does.
+sed -i '/$(curdir)\/compile:/c\$(curdir)/compile: package/opkg/host/compile' package/Makefile
+grep -q 'package/opkg/host/compile' package/Makefile
 
 echo "== Kwrt common patches (selected, as in kiddin9/Kwrt 25.12)"
 for p in default-packages disable-seccomp-ujail dnsmasq nftables \
