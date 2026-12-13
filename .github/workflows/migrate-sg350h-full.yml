@@ -26,31 +26,6 @@ jobs:
           ZWRT-SG350H 整棵源码已全量迁入本目录，构建工作流改用仓库内 sg350h/ 源码，不再克隆上游。历史 Release 已在 DjWrt-Firmware 重建。旧仓库删除等用户确认。
           EOF
           echo "new sg350h files: $(find sg350h -type f | wc -l)"
-      - name: Switch SG350H workflow to in-repo source
-        run: |
-          python3 - <<'PYEOF'
-          import pathlib
-          p = pathlib.Path('.github/workflows/sg350h-build-zwrt.yml')
-          t = p.read_text()
-          a = t.index('      - name: Clone upstream ZWRT source')
-          b = t.index('      - name: Free disk space')
-          lines = [
-           '      - name: Use in-repo SG350H source',
-           '        run: |',
-           '          sudo mkdir -p /mnt/zwrt',
-           '          sudo chown -R "$USER" /mnt/zwrt',
-           '          rsync -a --exclude MIGRATION.md "$GITHUB_WORKSPACE/sg350h/" /mnt/zwrt/',
-           '          ls /mnt/zwrt/sg350h-dualwan.config /mnt/zwrt/Makefile',
-           '          echo "in-repo source files: $(find /mnt/zwrt -type f | wc -l)"',
-           '',
-          ]
-          t = t[:a] + '\n'.join(lines) + '\n' + t[b:]
-          t = t.replace('自动编译上游最新源码', '自动编译仓库内源码')
-          t = t.replace('每周自动构建（上游最新源码', '每周自动构建（仓库内源码')
-          p.write_text(t)
-          print('workflow updated')
-          PYEOF
-          grep -A6 'Use in-repo' .github/workflows/sg350h-build-zwrt.yml
       - name: Commit and push
         run: |
           git config user.name 'djbadboy muse'
