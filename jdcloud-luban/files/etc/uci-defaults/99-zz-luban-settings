@@ -20,4 +20,8 @@ EOF
 chmod +x /usr/sbin/homeproxy-core-fetch /etc/init.d/homeproxy-core 2>/dev/null
 /etc/init.d/homeproxy-core enable 2>/dev/null
 
+# TF card overlay auto-expansion (both variants).
+chmod +x /usr/sbin/luban-tf-expand /etc/init.d/luban-tf 2>/dev/null
+/etc/init.d/luban-tf enable 2>/dev/null
+
 exit 0
