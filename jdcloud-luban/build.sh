@@ -99,7 +99,7 @@ CONFIG_PACKAGE_sing-box=y
 "
 fi
 for want in $WANT; do
-	grep -qx "$want" .config || { echo "config missing $want"; grep -E 'jdcloud|homeproxy|argon|maofan|sing-box|e2fsprogs|fdisk|dropbear' .config; exit 1; }
+	grep -qx "$want" .config || { echo "config missing $want"; grep -E 'jdcloud|homeproxy|argon|maofan|sing-box|e2fsprogs|fdisk|dropbear|luci-app-fan|filemanager|wizard|mwan3|bash|uhttpd|block-mount|kmod-fs-ext4|upnp|timedreboot|my-default' .config; exit 1; }
 done
 for unwanted in CONFIG_PACKAGE_luci-theme-bootstrap=y CONFIG_PACKAGE_zerotier=y; do
 	if grep -qx "$unwanted" .config; then echo "config must not contain $unwanted"; exit 1; fi
