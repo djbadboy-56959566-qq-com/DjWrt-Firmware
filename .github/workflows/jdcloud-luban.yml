@@ -40,23 +40,14 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
 
-      - name: Ensure sing-box core mirror release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download sing-box core ipk (release asset)
         run: |
-          TAG="jdcloud-luban-sing-box-tiny-1.13.21"
           IPK="sing-box-tiny_1.13.21-r1_mipsel_24kc.ipk"
-          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$IPK"; then
-            echo "mirror asset already present"
-          else
-            curl -fL -o "/tmp/$IPK" \
-              "https://dl.openwrt.ai/releases/25.12/packages/mipsel_24kc/packages/$IPK"
-            echo "799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94  /tmp/$IPK" | sha256sum -c -
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-              --title "sing-box-tiny 1.13.21 (JDCloud Luban core mirror)" \
-              --notes "Mirror of $IPK from the Kwrt official feed for HomeProxy RAM-core download on JDCloud Luban."
-            gh release upload "$TAG" "/tmp/$IPK" --clobber
-          fi
+          curl -fL -o "/tmp/$IPK" "https://dl.openwrt.ai/releases/25.12/packages/mipsel_24kc/packages/$IPK"
+          echo "799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94  /tmp/$IPK" | sha256sum -c -
+          DATE="$(date +%Y%m%d)"
+          sed -i "s/jdcloud-luban-[0-9]\{8\}/jdcloud-luban-${DATE}/" jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
+          grep MIRROR_TAG jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
 
       - name: Test HomeProxy core fetch script (mock)
         run: sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
@@ -76,26 +67,24 @@ jobs:
           path: build-work/artifacts/
           if-no-files-found: error
 
-      - name: Create draft release
+      - name: Publish firmware release (one per model)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           DATE="$(date +%Y%m%d)"
-          TAG="jdcloud-luban-${DATE}-${GITHUB_RUN_NUMBER}"
-          {
-            cat jdcloud-luban/RELEASE.md
-            echo
-            echo "构建信息："
-            echo "- 工作流运行号：${GITHUB_RUN_NUMBER}"
-            echo "- 本仓库提交：${GITHUB_SHA}"
-            echo "- openwrt 提交：$(cat build-work/artifacts/openwrt-commit.txt)"
-            echo "- Kwrt 提交：$(cat build-work/artifacts/kwrt-commit.txt)"
-            echo "- 构建日期：$(date '+%Y-%m-%d %H:%M %Z')"
-          } > /tmp/release-notes.md
-          gh release create "$TAG" \
-            build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin \
-            build-work/artifacts/*jdcloud_luban*initramfs-kernel.bin \
-            --draft \
-            --title "JDCloud Luban ${DATE} #${GITHUB_RUN_NUMBER}" \
-            --notes-file /tmp/release-notes.md
-          echo "draft release tag: $TAG"
+          TAG="jdcloud-luban-${DATE}"
+          IPK="sing-box-tiny_1.13.21-r1_mipsel_24kc.ipk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin \
+              build-work/artifacts/*jdcloud_luban*initramfs-kernel.bin \
+              "/tmp/$IPK" --clobber
+            gh release edit "$TAG" --title "JDCloud Luban 定制固件 ${DATE}" --notes-file jdcloud-luban/RELEASE.md
+          else
+            gh release create "$TAG" \
+              build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin \
+              build-work/artifacts/*jdcloud_luban*initramfs-kernel.bin \
+              "/tmp/$IPK" \
+              --draft --title "JDCloud Luban 定制固件 ${DATE}" --notes-file jdcloud-luban/RELEASE.md
+          fi
+          echo "release tag: $TAG"
