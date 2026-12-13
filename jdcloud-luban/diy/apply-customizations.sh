@@ -114,6 +114,9 @@ mkdir -p files
 cp -rf "$LUBAN/files/." files/
 chmod +x files/usr/sbin/homeproxy-core-fetch \
 	files/etc/init.d/homeproxy-core \
+	files/usr/sbin/luban-tf-expand \
+	files/etc/init.d/luban-tf \
+	files/etc/hotplug.d/block/99-luban-tf \
 	files/etc/uci-defaults/99-zz-luban-settings
 
 echo "customizations applied"
