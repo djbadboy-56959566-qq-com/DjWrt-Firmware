@@ -131,7 +131,7 @@ jobs:
           make defconfig
           grep -E 'PACKAGE_(mwan3|lucky|tailscale|luci-app-zte-iptv)=y' .config || true
 
-      - name: Cache downloads
+      - name: 【SG350H】源码包缓存
         uses: actions/cache@v4
         with:
           path: /mnt/zwrt/dl
