@@ -52,7 +52,7 @@ jobs:
       - name: Test HomeProxy core fetch script (mock)
         run: sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
 
-      - name: Cache dl + ccache + toolchain
+      - name: 【JDCloud Luban】工具链缓存
         uses: actions/cache@v4
         with:
           path: |
