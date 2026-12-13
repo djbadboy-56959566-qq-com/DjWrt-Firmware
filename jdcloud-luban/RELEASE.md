@@ -7,4 +7,8 @@
 - 保留硬件流加速+fullcone、upnp、timedreboot、dnsmasq-full、BBR、硬件流加速
 - 默认 root/root，Argon 主题，Asia/Shanghai；设备标识 jdcloud,luban，可从现有 Kwrt 直接 sysupgrade
 
-编译信息见下方构建记录（源码提交、工作流运行号）。
+使用方法：
+- 新机：刷完 U-Boot 后在 Recovery 直接刷 sysupgrade 包，不用过渡包
+- 已刷机：后台系统升级里直接 sysupgrade，首次建议不保留配置
+- 登录：10.0.0.1，root/root
+- HomeProxy：在服务菜单开启后自动下载内核到内存运行；关闭不下载；重启后自动重新下载；下载失败局域网保持直连
