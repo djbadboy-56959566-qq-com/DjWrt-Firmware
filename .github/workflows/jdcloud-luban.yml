@@ -39,18 +39,25 @@ jobs:
           sudo timedatectl set-timezone "Asia/Shanghai"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
+          echo "BUILD_DATE=$(date +%Y%m%d)" >> "$GITHUB_ENV"
 
       - name: Download sing-box core ipk (release asset)
         run: |
           IPK="sing-box-tiny_1.13.21-r1_mipsel_24kc.ipk"
           curl -fL -o "/tmp/$IPK" "https://dl.openwrt.ai/releases/25.12/packages/mipsel_24kc/packages/$IPK"
           echo "799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94  /tmp/$IPK" | sha256sum -c -
-          DATE="$(date +%Y%m%d)"
-          sed -i "s/jdcloud-luban-[0-9]\{8\}/jdcloud-luban-${DATE}/" jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
+          sed -i "s/jdcloud-luban-[0-9]\{8\}/jdcloud-luban-${BUILD_DATE}/" jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
           grep MIRROR_TAG jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
 
-      - name: Test HomeProxy core fetch script (mock)
-        run: sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
+      - name: Test scripts (mock)
+        run: |
+          sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
+          sh jdcloud-luban/tests/test-luban-tf-expand.sh
+          sh -n jdcloud-luban/files/usr/sbin/luban-tf-expand
+          sh -n jdcloud-luban/files/etc/init.d/luban-tf
+          sh -n jdcloud-luban/files/etc/hotplug.d/block/99-luban-tf
+          bash -n jdcloud-luban/build.sh
+          python3 -m py_compile jdcloud-luban/tools/verify-firmware.py
 
       - name: 【JDCloud Luban】工具链缓存
         uses: actions/cache@v4
@@ -60,18 +67,31 @@ jobs:
             build-work/openwrt/.ccache
             build-work/openwrt/staging_dir/toolchain-*
             build-work/openwrt/staging_dir/host
-          key: luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config') }}-${{ github.run_id }}
+          key: luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config', 'jdcloud-luban/build.sh') }}-${{ github.run_id }}
           restore-keys: |
-            luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config') }}-
+            luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config', 'jdcloud-luban/build.sh') }}-
             luban-cache-
 
-      - name: Build firmware from jdcloud-luban sources
+      - name: Build homeproxy variant （下载内核版）
+        env:
+          VARIANT: homeproxy
         run: bash jdcloud-luban/build.sh "$GITHUB_WORKSPACE/build-work"
 
-      - name: Verify firmware image
+      - name: Build pure variant （纯净版）
+        env:
+          VARIANT: pure
+        run: bash jdcloud-luban/build.sh "$GITHUB_WORKSPACE/build-work"
+
+      - name: Verify firmware images
         run: |
           python3 jdcloud-luban/tools/verify-firmware.py \
-            build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin
+            build-work/artifacts/homeproxy/*jdcloud_luban-homeproxy*squashfs-sysupgrade.bin homeproxy
+          python3 jdcloud-luban/tools/verify-firmware.py \
+            build-work/artifacts/pure/*jdcloud_luban-pure*squashfs-sysupgrade.bin pure
+          echo "== package diff (pure vs homeproxy manifest)"
+          diff build-work/artifacts/pure/jdcloud-luban-pure.manifest \
+               build-work/artifacts/homeproxy/jdcloud-luban-homeproxy.manifest || true
+          ls -lh build-work/artifacts/homeproxy/ build-work/artifacts/pure/
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
@@ -84,20 +104,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          DATE="$(date +%Y%m%d)"
-          TAG="jdcloud-luban-${DATE}"
+          TAG="jdcloud-luban-${BUILD_DATE}"
           IPK="sing-box-tiny_1.13.21-r1_mipsel_24kc.ipk"
+          FILES="build-work/artifacts/homeproxy/*jdcloud_luban-homeproxy*squashfs-sysupgrade.bin
+          build-work/artifacts/homeproxy/*jdcloud_luban-homeproxy*initramfs-kernel.bin
+          build-work/artifacts/pure/*jdcloud_luban-pure*squashfs-sysupgrade.bin
+          build-work/artifacts/pure/*jdcloud_luban-pure*initramfs-kernel.bin
+          /tmp/$IPK"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" \
-              build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin \
-              build-work/artifacts/*jdcloud_luban*initramfs-kernel.bin \
-              "/tmp/$IPK" --clobber
-            gh release edit "$TAG" --title "JDCloud Luban 定制固件 ${DATE}" --notes-file jdcloud-luban/RELEASE.md
+            gh release upload "$TAG" $FILES --clobber
+            gh release edit "$TAG" --title "JDCloud Luban 定制固件 ${BUILD_DATE}" --notes-file jdcloud-luban/RELEASE.md
+            # Remove pre-dual-variant single-version assets if present.
+            for old in kwrt-ramips-mt7621-jdcloud_luban-squashfs-sysupgrade.bin \
+                       kwrt-ramips-mt7621-jdcloud_luban-initramfs-kernel.bin; do
+              gh release delete-asset "$TAG" "$old" --yes 2>/dev/null || true
+            done
           else
-            gh release create "$TAG" \
-              build-work/artifacts/*jdcloud_luban*squashfs-sysupgrade.bin \
-              build-work/artifacts/*jdcloud_luban*initramfs-kernel.bin \
-              "/tmp/$IPK" \
-              --draft --title "JDCloud Luban 定制固件 ${DATE}" --notes-file jdcloud-luban/RELEASE.md
+            gh release create "$TAG" $FILES \
+              --title "JDCloud Luban 定制固件 ${BUILD_DATE}" --notes-file jdcloud-luban/RELEASE.md
           fi
+          # One public firmware release per model: drop older Luban tags.
+          gh release list --limit 50 --json tagName --jq '.[].tagName' | \
+          while read -r t; do
+            case "$t" in
+              jdcloud-luban-*)
+                if [ "$t" != "$TAG" ]; then
+                  echo "deleting old Luban release $t"
+                  gh release delete "$t" --yes --cleanup-tag || true
+                fi
+                ;;
+            esac
+          done
           echo "release tag: $TAG"
