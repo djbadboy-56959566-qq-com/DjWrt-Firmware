@@ -32,7 +32,7 @@ MAX_TIME="${HP_MAX_TIME:-180}"
 LOG_FILE="${HP_LOG_FILE:-/tmp/homeproxy-core-fetch.log}"
 LOCK_DIR="${HP_LOCK_DIR:-/tmp/homeproxy-core-fetch.lock}"
 
-MIRROR_TAG="jdcloud-luban-sing-box-tiny-${CORE_VERSION}"
+MIRROR_TAG="jdcloud-luban-20261213"  # core ipk is an asset of the Luban firmware release
 MIRROR_URL="https://github.com/djbadboy-56959566-qq-com/DjWrt-Firmware/releases/download/${MIRROR_TAG}/${CORE_IPK}"
 DEFAULT_URLS="https://dl.openwrt.ai/releases/25.12/packages/mipsel_24kc/packages/${CORE_IPK}
 https://gh-proxy.com/${MIRROR_URL}
