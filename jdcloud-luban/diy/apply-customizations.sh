@@ -61,6 +61,12 @@ mkdir -p package/sing-box-dummy
 cp -rf "$LUBAN/package/sing-box-dummy/." package/sing-box-dummy/
 chmod +x package/sing-box-dummy/files/sing-box-placeholder
 
+echo "== luci-app-wizard (vendored; not in any current feed)"
+rm -rf package/feeds/kiddin9/luci-app-wizard package/luci-app-wizard
+mkdir -p package/luci-app-wizard
+cp -rf "$LUBAN/package/luci-app-wizard/." package/luci-app-wizard/
+chmod +x package/luci-app-wizard/root/etc/init.d/wizard
+
 echo "== trim dependency fixes: Argon without wget-ssl, timedreboot without bash"
 # Argon wallpaper/update scripts fall back to uclient-fetch when
 # /usr/libexec/wget-ssl is absent; curl is kept in the image anyway.
