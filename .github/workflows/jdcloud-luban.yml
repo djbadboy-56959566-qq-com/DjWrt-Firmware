@@ -52,6 +52,19 @@ jobs:
       - name: Test HomeProxy core fetch script (mock)
         run: sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
 
+      - name: Cache dl + ccache + toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            build-work/openwrt/dl
+            build-work/openwrt/.ccache
+            build-work/openwrt/staging_dir/toolchain-*
+            build-work/openwrt/staging_dir/host
+          key: luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config') }}-${{ github.run_id }}
+          restore-keys: |
+            luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config') }}-
+            luban-cache-
+
       - name: Build firmware from jdcloud-luban sources
         run: bash jdcloud-luban/build.sh "$GITHUB_WORKSPACE/build-work"
 
