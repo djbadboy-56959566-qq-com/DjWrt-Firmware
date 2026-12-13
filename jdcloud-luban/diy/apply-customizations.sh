@@ -95,8 +95,7 @@ if 'homeproxy-core-fetch' not in src:
 print('homeproxy fetch hook installed')
 PY
 
-echo "== Kwrt defaults: LAN 10.0.0.1, hostname Kwrt, WiFi CN on, banner, revision"
-sed -i 's/192.168.1/10.0.0/' package/base-files/files/bin/config_generate
+echo "== Kwrt defaults: LAN 192.168.1.1, hostname Kwrt, WiFi CN on, banner, revision"
 sed -i 's/OpenWrt/Kwrt/g' package/base-files/files/bin/config_generate \
 	package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc || true
 sed -i -e "s/set \${s}.country='\${country || ''}'/set \${s}.country='\${country || \"CN\"}'/g" \
