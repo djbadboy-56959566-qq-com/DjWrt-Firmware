@@ -66,6 +66,12 @@ echo "== trim dependency fixes: Argon without wget-ssl, timedreboot without bash
 # /usr/libexec/wget-ssl is absent; curl is kept in the image anyway.
 sed -i 's/+wget-ssl //' package/feeds/kiddin9/luci-theme-argon/Makefile
 sed -i 's/DEPENDS:=+bash/DEPENDS:=/' package/feeds/kiddin9/luci-app-timedreboot/Makefile
+# luci-app-fan depends on kmod-hwmon-pwmfan/kmod-thermal, unavailable on
+# ramips/mt7621 (no PWM_SUPPORT), so defconfig silently drops the fan
+# menu the user asked to keep. Luban has no fan; keep the menu, drop
+# the kernel-module deps.
+sed -i 's/LUCI_DEPENDS:=.*/LUCI_DEPENDS:=+coreutils-stat/' package/feeds/kiddin9/luci-app-fan/Makefile
+grep -q 'LUCI_DEPENDS:=+coreutils-stat' package/feeds/kiddin9/luci-app-fan/Makefile
 sed -i '1s|#!/bin/bash|#!/bin/sh|' package/feeds/kiddin9/luci-app-timedreboot/root/usr/bin/dorboot
 
 echo "== HomeProxy: fetch core on enable, no ujail around the RAM core"
