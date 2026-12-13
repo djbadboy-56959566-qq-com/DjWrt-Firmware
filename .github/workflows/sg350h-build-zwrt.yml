@@ -229,6 +229,18 @@ jobs:
           printf '%s\n' "config appearance 'appearance'" "\toption theme 'light'" > files/etc/config/vantage_theme
           cat files/etc/config/vantage_theme
 
+      - name: Cache ccache + toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            /mnt/zwrt/.ccache
+            /mnt/zwrt/staging_dir/toolchain-*
+            /mnt/zwrt/staging_dir/host
+          key: sg350h-cache-${{ hashFiles('sg350h/sg350h-dualwan.config') }}-${{ github.run_id }}
+          restore-keys: |
+            sg350h-cache-${{ hashFiles('sg350h/sg350h-dualwan.config') }}-
+            sg350h-cache-
+
       - name: Build
         working-directory: /mnt/zwrt
         run: |
