@@ -1,0 +1,26 @@
+#!/bin/sh /etc/rc.common
+# homeproxy-core -- fetch the sing-box core into RAM, but only when
+# HomeProxy is enabled. Runs before homeproxy (START=99); the download
+# itself is backgrounded so boot is never blocked. If HomeProxy is
+# disabled, homeproxy-core-fetch exits immediately without downloading.
+
+START=98
+STOP=09
+
+start() {
+	/usr/sbin/homeproxy-core-fetch --background-restart
+}
+
+boot() {
+	start
+}
+
+stop() {
+	# Keep the core cached in RAM until reboot, so re-enabling
+	# HomeProxy is instant. Nothing to do here.
+	:
+}
+
+restart() {
+	start
+}

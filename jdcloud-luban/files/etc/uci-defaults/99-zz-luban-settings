@@ -1,0 +1,23 @@
+#!/bin/sh
+# JDCloud Luban defaults: Argon theme, flow offloading on, Asia/Shanghai.
+# Runs after my-default-settings' 99-default-settings (zz sorts last).
+
+uci -q batch <<-EOF
+	set luci.main.mediaurlbase='/luci-static/argon'
+	set luci.main.lang='auto'
+	set system.@system[0].hostname='Kwrt'
+	set system.@system[0].zonename='Asia/Shanghai'
+	set system.@system[0].timezone='CST-8'
+	set firewall.@defaults[0].flow_offloading='1'
+	set firewall.@defaults[0].flow_offloading_hw='1'
+	commit luci
+	commit system
+	commit firewall
+EOF
+
+# HomeProxy core fetcher must be executable and enabled at boot;
+# it downloads only when HomeProxy itself is enabled.
+chmod +x /usr/sbin/homeproxy-core-fetch /etc/init.d/homeproxy-core 2>/dev/null
+/etc/init.d/homeproxy-core enable 2>/dev/null
+
+exit 0

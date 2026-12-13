@@ -1,0 +1,7 @@
+#!/bin/sh
+# Placeholder only. The real sing-box core lives in /tmp/sing-box/sing-box
+# after homeproxy-core-fetch downloads it (HomeProxy enabled only).
+# If you see this message, enable HomeProxy in LuCI or run:
+#   /usr/sbin/homeproxy-core-fetch
+echo "sing-box core not downloaded yet; enable HomeProxy or run homeproxy-core-fetch" >&2
+exit 1

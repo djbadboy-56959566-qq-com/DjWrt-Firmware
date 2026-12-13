@@ -1,0 +1,108 @@
+#!/bin/bash
+# Apply JDCloud Luban customizations inside a fresh openwrt-25.12 tree.
+# Usage: apply-customizations.sh <openwrt-dir> <kwrt-dir> <jdcloud-luban-dir>
+# All logic lives in this repo; the workflow only clones sources and calls
+# jdcloud-luban/build.sh, which calls this script.
+set -euo pipefail
+
+OWRT="$1"; KWRT="$2"; LUBAN="$3"
+cd "$OWRT"
+
+echo "== feeds: add kiddin9, drop telephony"
+sed -i '/telephony/d' feeds.conf.default
+grep -q '^src-git kiddin9 ' feeds.conf.default || \
+	sed -i '$a src-git kiddin9 https://github.com/kiddin9/op-packages.git;main' feeds.conf.default
+sed -i 's?git.openwrt.org/\(project\|feed\)?github.com/openwrt?g' feeds.conf.default
+./scripts/feeds update -a
+# kiddin9 first (force) so its LuCI/HomeProxy/themes win, then the rest.
+./scripts/feeds install -a -p kiddin9 -f
+./scripts/feeds install -a
+
+echo "== Kwrt common patches (selected, as in kiddin9/Kwrt 25.12)"
+for p in default-packages disable-seccomp-ujail dnsmasq nftables \
+	 wifi-scripts luci_mk curl base-files; do
+	f="$KWRT/devices/common/patches/$p.patch"
+	[ -f "$f" ] || { echo "missing Kwrt patch $f"; exit 1; }
+	patch --no-backup-if-mismatch -p1 -F 1 -i "$f"
+done
+
+echo "== fullcone support patches (turboacc, as in Kwrt diy)"
+wget -q -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.12/package/network/utils/nftables/patches/002-nftables-add-fullcone-expression-support.patch \
+	-P package/network/utils/nftables/patches/
+wget -q -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.12/package/libs/libnftnl/patches/001-libnftnl-add-fullcone-expression-support.patch \
+	-P package/libs/libnftnl/patches/
+
+echo "== device definition jdcloud_luban (compatible jdcloud,luban)"
+cp "$LUBAN/dts/mt7621_jdcloud_luban.dts" target/linux/ramips/dts/
+if ! grep -q 'define Device/jdcloud_luban' target/linux/ramips/image/mt7621.mk; then
+	cat "$LUBAN/device/jdcloud_luban.mk" >> target/linux/ramips/image/mt7621.mk
+fi
+# Board scripts upstream key on jdcloud,re-cp-02; our board is jdcloud,luban.
+grep -rl 'jdcloud,re-cp-02' target/linux/ramips/ package/base-files/ 2>/dev/null | \
+	while read -r f; do sed -i 's/jdcloud,re-cp-02/jdcloud,luban/g' "$f"; done
+grep -rl 'jdcloud_re-cp-02' target/linux/ramips/mt7621/base-files/ 2>/dev/null | \
+	while read -r f; do sed -i 's/jdcloud_re-cp-02/jdcloud_luban/g' "$f"; done || true
+
+echo "== sing-box dummy placeholder (real core downloads to RAM)"
+rm -rf package/feeds/kiddin9/sing-box feeds/kiddin9/sing-box
+mkdir -p package/sing-box-dummy
+cp -rf "$LUBAN/package/sing-box-dummy/." package/sing-box-dummy/
+chmod +x package/sing-box-dummy/files/sing-box-placeholder
+
+echo "== trim dependency fixes: Argon without wget-ssl, timedreboot without bash"
+# Argon wallpaper/update scripts fall back to uclient-fetch when
+# /usr/libexec/wget-ssl is absent; curl is kept in the image anyway.
+sed -i 's/+wget-ssl //' package/feeds/kiddin9/luci-theme-argon/Makefile
+sed -i 's/DEPENDS:=+bash/DEPENDS:=/' package/feeds/kiddin9/luci-app-timedreboot/Makefile
+sed -i '1s|#!/bin/bash|#!/bin/sh|' package/feeds/kiddin9/luci-app-timedreboot/root/usr/bin/dorboot
+
+echo "== HomeProxy: fetch core on enable, no ujail around the RAM core"
+HP_INIT="package/feeds/kiddin9/luci-app-homeproxy/root/etc/init.d/homeproxy"
+# The core is a symlink into /tmp; ujail's mount namespace would not see
+# it reliably, and Kwrt's disable-seccomp-ujail patch already drops ujail
+# from default packages. Make the init script not require it either.
+sed -i 's/if \[ -x "\/sbin\/ujail" \]/if false/' "$HP_INIT"
+# When HomeProxy is started/enabled but the core is not in RAM yet,
+# kick off the downloader in the background and bail out; the fetcher
+# restarts HomeProxy once the core is ready. When HomeProxy is disabled
+# the fetcher exits immediately without downloading.
+python3 - "$HP_INIT" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+hook = '''start_service() {
+	if [ ! -x /tmp/sing-box/sing-box ]; then
+		/usr/sbin/homeproxy-core-fetch --background-restart
+		return 1
+	fi
+'''
+assert 'start_service() {\n' in src, 'homeproxy start_service not found'
+if 'homeproxy-core-fetch' not in src:
+    src = src.replace('start_service() {\n', hook, 1)
+    open(path, 'w').write(src)
+print('homeproxy fetch hook installed')
+PY
+
+echo "== Kwrt defaults: LAN 10.0.0.1, hostname Kwrt, WiFi CN on, banner, revision"
+sed -i 's/192.168.1/10.0.0/' package/base-files/files/bin/config_generate
+sed -i 's/OpenWrt/Kwrt/g' package/base-files/files/bin/config_generate \
+	package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc || true
+sed -i -e "s/set \${s}.country='\${country || ''}'/set \${s}.country='\${country || \"CN\"}'/g" \
+	-e "s/set \${s}.disabled=.*/set \${s}.disabled='0'/" \
+	package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc || true
+cp "$KWRT/devices/common/diy/package/base-files/files/etc/banner" \
+	package/base-files/files/etc/banner
+date_str="$(date +%m.%d.%Y)"
+sed -i -e "/\(# \)\?REVISION:=/c\\REVISION:=$date_str" \
+	-e '/VERSION_CODE:=/c\VERSION_CODE:=$(REVISION)' include/version.mk
+sed -i "s/^.*vermagic$/\techo '1' > \$(LINUX_DIR)\/.vermagic/" include/kernel-defaults.mk
+echo "$(date +%s)" > version.date
+
+echo "== files overlay (fetch script, init, uci-defaults)"
+mkdir -p files
+cp -rf "$LUBAN/files/." files/
+chmod +x files/usr/sbin/homeproxy-core-fetch \
+	files/etc/init.d/homeproxy-core \
+	files/etc/uci-defaults/99-zz-luban-settings
+
+echo "customizations applied"

@@ -1,0 +1,43 @@
+# JDCloud Luban 包清单说明
+
+基础：Kwrt 25.12（openwrt-25.12 + kiddin9/op-packages feed），
+ramips/mt7621，设备 `jdcloud_luban`（compatible `jdcloud,luban`，
+与现有 Kwrt 固件一致，可直接 sysupgrade），IMAGE_SIZE 16000k。
+原固件为 Kwrt 25.12.5 / 内核 6.12.94 / 264 包，本构建按下面清单复刻并精简。
+
+## 保留
+
+- LuCI：base、mod-admin-full、proto-ipv6/ppp、app-firewall、
+  app-package-manager、中文语言包；网页服务用 uhttpd
+- 主题：**Argon（默认）+ Maofan**，去掉 Bootstrap
+- 应用：**HomeProxy**（菜单进固件，内核内存下载，见 README）、
+  turboacc、upnp、timedreboot
+- 系统：dnsmasq-full、curl、ca-bundle、zram-swap、kmod-tcp-bbr、
+  kmod-mt7915e + mt7915 固件、wpad-mini、block-mount、resolveip
+- HomeProxy 小依赖：kmod-inet-diag、kmod-tun、kmod-nft-tproxy、
+  kmod-nft-socket、kmod-dummy、ip-full
+- sing-box 占位包（`package/sing-box-dummy/`，版本 99.1.13.21）：
+  只满足依赖，真内核不进镜像
+- my-default-settings（Kwrt 默认：root/root、Asia/Shanghai 等），
+  本仓库 uci-defaults 再把 Argon 设默认、流加速打开
+
+## 砍掉（基本用不上，用户 2026-12-13 确认）
+
+ZeroTier 全套、bash、nano、wget-ssl、nginx+uwsgi（换 uhttpd）、
+mwan3 全套、filemanager、wizard、wifihistory、advancedplus、
+syscontrol、fan、ext4/mmc 驱动、ds-lite、swconfig、coremark、htop。
+
+依赖修正（在 `diy/apply-customizations.sh` 里做）：
+Argon 去掉 wget-ssl 依赖（脚本自动回落 uclient-fetch）；
+timedreboot 去掉 bash 依赖（dorboot 改 /bin/sh）；
+lua 兼容层保留，因为 timedreboot 是 lua 控制器。
+
+## HomeProxy 内核
+
+sing-box-tiny 1.13.21，ipk 10,885,025 字节，
+SHA256 `799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94`。
+仅当 HomeProxy 开启时下载到内存 `/tmp/sing-box/` 并链接
+`/usr/bin/sing-box`；源顺序：Kwrt 官方源直连 → 本仓库 Release 镜像
+经 gh-proxy.com → gh.2i.gs → gh-proxy.org → ghfast.top 加速前缀。
+脚本源码：`files/usr/sbin/homeproxy-core-fetch`，
+开机钩子：`files/etc/init.d/homeproxy-core`。
