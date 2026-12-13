@@ -7,6 +7,36 @@
   - 下载顺序：Kwrt 官方源直连 → GitHub 镜像 + gh-proxy.com → gh.2i.gs → gh-proxy.org → ghfast.top
   - SHA256 校验通过才启动；下载失败局域网保持直连，退避重试
 
+## 相对原 Kwrt 固件：加了什么、砍了什么
+
+加了：
+- 主题 Maofan（与 Argon 并存，Argon 默认）
+- HomeProxy 菜单（服务菜单里）+ sing-box 占位包 + 小依赖模块
+  （kmod-inet-diag、kmod-tun、kmod-nft-tproxy、kmod-nft-socket、kmod-dummy、ip-full）
+- HomeProxy 内核下载脚本与开机钩子：仅开启 HomeProxy 时才按
+  Kwrt 官方源直连 → GitHub 镜像加速源顺序下载 sing-box-tiny 内核到内存运行
+- 本仓库全部构建源码（配置、diy、DTS/设备定义、脚本、测试、验包工具）
+
+砍了：
+- 主题 Bootstrap
+- ZeroTier 全套、mwan3 全套
+- bash、nano、wget-ssl
+- nginx+uwsgi（网页服务换 uhttpd）
+- filemanager、wizard、wifihistory、advancedplus、syscontrol、fan
+- ext4/mmc 驱动、ds-lite、swconfig、coremark、htop
+
+保留：turboacc、upnp、timedreboot、dnsmasq-full、curl、zram-swap、
+BBR、MT7915 无线、硬件流加速、root/root、Asia/Shanghai。
+
+## 使用方法
+
+- 新机：刷完 U-Boot 后，在 Recovery 页面直接刷 sysupgrade 包，不用过渡包
+- 已刷机机器：后台直接 sysupgrade 升级（首次建议不保留配置）
+- HomeProxy：在服务菜单里开启后，才自动按 Kwrt 官方源直连 →
+  gh-proxy.com → gh.2i.gs → gh-proxy.org → ghfast.top 顺序下载内核到内存运行；
+  关闭状态不下载、不占内存。开启状态下重启/断电，开机自动重下再启动；
+  关掉再开内核还在内存里，秒开。下载失败时局域网保持直连，不断网
+
 ## 源码布局（全部入库，可完整复现构建）
 
 | 路径 | 内容 |
