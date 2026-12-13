@@ -80,7 +80,7 @@ def main(path, variant="homeproxy"):
             ("HomeProxy menu", present("menu.d/luci-app-homeproxy.json"), hp),
             ("core fetch script", present("usr/sbin/homeproxy-core-fetch"), hp),
             ("core fetch init", present("etc/init.d/homeproxy-core"), hp),
-            ("sing-box placeholder", bool(re.search(r"\susr/bin/sing-box$", listing, re.M)), hp),
+            ("sing-box placeholder", bool(re.search(r"usr/bin/sing-box$", listing, re.M)), hp),
             ("TF expand script", present("usr/sbin/luban-tf-expand"), True),
             ("TF expand init", present("etc/init.d/luban-tf"), True),
             ("TF hotplug", present("hotplug.d/block/99-luban-tf"), True),
@@ -101,7 +101,7 @@ def main(path, variant="homeproxy"):
                 ok = "x" in mode
                 print(f"{'ok' if ok else 'FAIL'}: executable {line.strip()}")
                 rc |= 0 if ok else 1
-            if re.search(r"\susr/bin/sing-box$", line):
+            if re.search(r"usr/bin/sing-box$", line):
                 size = int(line.split()[2]) if line.split()[2].isdigit() else 0
                 ok = size < 100_000
                 print(f"{'ok' if ok else 'FAIL'}: /usr/bin/sing-box is placeholder ({size} bytes)")
