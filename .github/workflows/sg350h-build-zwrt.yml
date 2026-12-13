@@ -1,7 +1,7 @@
 # GitHub Actions 云端编译 ZWRT（STAR SG350H，双WAN + Lucky + Tailscale + IPTV + Nikki Concord）
 #
 # 触发方式：
-#   * 每周五 22:00 UTC（北京周六 06:00）自动编译上游最新源码
+#   * 每周五 22:00 UTC（北京周六 06:00）自动编译仓库内源码
 #   * 也可在 Actions 页手动 Run workflow
 #
 # 每周自动构建成功后发布到 Releases 的滚动预发布「sg350h-weekly」；
@@ -31,13 +31,13 @@ jobs:
 
       # 迁入 DjWrt-Firmware 后：本仓库只存定制层（sg350h/），
       # 构建时拉上游 ZWRT 源码，再套 sg350h-dualwan.config。
-      - name: Clone upstream ZWRT source
+      - name: Use in-repo SG350H source
         run: |
           sudo mkdir -p /mnt/zwrt
           sudo chown -R "$USER" /mnt/zwrt
-          git clone --depth 1 -b master https://github.com/fxfall/ZWRT.git /mnt/zwrt
-          cp "$GITHUB_WORKSPACE/sg350h/sg350h-dualwan.config" /mnt/zwrt/sg350h-dualwan.config
-          cd /mnt/zwrt && git log --oneline -1
+          rsync -a --exclude MIGRATION.md "$GITHUB_WORKSPACE/sg350h/" /mnt/zwrt/
+          ls /mnt/zwrt/sg350h-dualwan.config /mnt/zwrt/Makefile
+          echo "in-repo source files: $(find /mnt/zwrt -type f | wc -l)"
 
       - name: Free disk space
         run: |
@@ -265,4 +265,4 @@ jobs:
           gh release delete sg350h-weekly -y --repo "$GITHUB_REPOSITORY" || true
           gh release create sg350h-weekly ./* --repo "$GITHUB_REPOSITORY" --prerelease \
             --title "ZWRT SG350H 每周自动构建 $(date -u +%F)" \
-            --notes "每周自动构建（上游最新源码 + Lucky + Tailscale 1.104.7 + ZTE IPTV + 双WAN/UPnP/WOL）。刷机用 squashfs-sysupgrade.bin（保留配置）。"
+            --notes "每周自动构建（仓库内源码 + Lucky + Tailscale 1.104.7 + ZTE IPTV + 双WAN/UPnP/WOL）。刷机用 squashfs-sysupgrade.bin（保留配置）。"
