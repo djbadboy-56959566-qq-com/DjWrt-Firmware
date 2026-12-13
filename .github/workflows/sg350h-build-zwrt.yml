@@ -1,10 +1,8 @@
 # GitHub Actions 云端编译 ZWRT（STAR SG350H，双WAN + Lucky + Tailscale + IPTV + Nikki Concord）
 #
 # 触发方式：
-#   * 每周五 22:00 UTC（北京周六 06:00）自动编译仓库内源码
 #   * 也可在 Actions 页手动 Run workflow
 #
-# 每周自动构建成功后发布到 Releases 的滚动预发布「sg350h-weekly」；
 # 手动触发仅上传 Artifact「zwrt-sg350h-dualwan」（保留 30 天）。
 #
 # 产物：
@@ -15,8 +13,6 @@ name: SG350H Build ZWRT dual-WAN
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 22 * * 5'
 
 permissions:
   contents: write
