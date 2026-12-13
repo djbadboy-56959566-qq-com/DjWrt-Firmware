@@ -127,6 +127,7 @@ jobs:
         working-directory: /mnt/zwrt
         run: |
           cp sg350h-dualwan.config .config
+          grep -q '^CONFIG_CCACHE=y' .config || echo 'CONFIG_CCACHE=y' >> .config
           make defconfig
           grep -E 'PACKAGE_(mwan3|lucky|tailscale|luci-app-zte-iptv)=y' .config || true
 
