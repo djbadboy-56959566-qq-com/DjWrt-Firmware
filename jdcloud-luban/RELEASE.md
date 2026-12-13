@@ -12,3 +12,4 @@
 - 已刷机：后台系统升级里直接 sysupgrade，首次建议不保留配置
 - 登录：10.0.0.1，root/root
 - HomeProxy：在服务菜单开启后自动下载内核到内存运行；关闭不下载；重启后自动重新下载；下载失败局域网保持直连
+- 文件区别：squashfs-sysupgrade.bin 是正式刷机包，写进闪存；initramfs-kernel.bin 是临时内存系统，救砖用，平时不刷
