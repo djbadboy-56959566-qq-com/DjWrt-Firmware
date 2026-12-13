@@ -35,6 +35,13 @@ wget -q -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.
 	-P package/network/utils/nftables/patches/
 wget -q -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.12/package/libs/libnftnl/patches/001-libnftnl-add-fullcone-expression-support.patch \
 	-P package/libs/libnftnl/patches/
+# The libnftnl fullcone patch edits Makefile.am; upstream libnftnl has no
+# autoreconf fixup (ImmortalWrt adds one), so add it or the build dies
+# looking for automake-1.17 on the runner.
+grep -q '^PKG_FIXUP:=autoreconf' package/libs/libnftnl/Makefile || \
+	sed -i '/^include $(INCLUDE_DIR)\/package.mk/i PKG_FIXUP:=autoreconf' \
+		package/libs/libnftnl/Makefile
+grep -q '^PKG_FIXUP:=autoreconf' package/libs/libnftnl/Makefile
 
 echo "== device definition jdcloud_luban (compatible jdcloud,luban)"
 cp "$LUBAN/dts/mt7621_jdcloud_luban.dts" target/linux/ramips/dts/
