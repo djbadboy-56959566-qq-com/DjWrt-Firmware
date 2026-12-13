@@ -10,10 +10,14 @@ ramips/mt7621，设备 `jdcloud_luban`（compatible `jdcloud,luban`，
 - LuCI：base、mod-admin-full、proto-ipv6/ppp、app-firewall、
   app-package-manager、中文语言包；网页服务用 uhttpd
 - 主题：**Argon（默认）+ Maofan**，去掉 Bootstrap
-- 应用：**HomeProxy**（菜单进固件，内核内存下载，见 README）、
+- 应用：**HomeProxy**（仅 homeproxy 版：菜单进固件，内核内存下载，见
+  README；pure 纯净版无 HomeProxy 菜单/占位/下载脚本）、
   硬件流加速+fullcone（turboacc 菜单包上游 feed 已无）、upnp、timedreboot
 - 系统：dnsmasq-full、curl、ca-bundle、zram-swap、kmod-tcp-bbr、
-  kmod-mt7915e + mt7915 固件、wpad-mini、block-mount、resolveip
+  kmod-mt7915e + mt7915 固件、wpad-mini、block-mount、resolveip、dropbear
+- TF 卡自动扩容（两版）：e2fsprogs（mkfs.ext4）、fdisk、block-mount、
+  kmod-fs-ext4/mmc；脚本 `files/usr/sbin/luban-tf-expand`，空白卡自动
+  格式化扩容，有数据卡须 SSH `luban-tf-expand confirm-format` 确认
 - HomeProxy 小依赖：kmod-inet-diag、kmod-tun、kmod-nft-tproxy、
   kmod-nft-socket、kmod-dummy、ip-full
 - sing-box 占位包（`package/sing-box-dummy/`，版本 99.1.13.21）：
@@ -23,9 +27,10 @@ ramips/mt7621，设备 `jdcloud_luban`（compatible `jdcloud,luban`，
 
 ## 砍掉（基本用不上，用户 2026-12-13 确认）
 
-ZeroTier 全套、bash、nano、wget-ssl、nginx+uwsgi（换 uhttpd）、
-mwan3 全套、filemanager、wizard、wifihistory、advancedplus、
-syscontrol、fan、ext4/mmc 驱动、ds-lite、swconfig、coremark、htop。
+ZeroTier 全套、nano、wget-ssl、nginx+uwsgi（换 uhttpd）、
+wifihistory、advancedplus、syscontrol、ds-lite、swconfig、coremark、htop。
+（bash、mwan3、filemanager、wizard、fan、ext4/mmc 按用户 2026-12-13
+最终清单保留。）
 
 依赖修正（在 `diy/apply-customizations.sh` 里做）：
 Argon 去掉 wget-ssl 依赖（脚本自动回落 uclient-fetch）；
