@@ -121,6 +121,106 @@ sed -i -e "/\(# \)\?REVISION:=/c\\REVISION:=$date_str" \
 sed -i "s/^.*vermagic$/\techo '1' > \$(LINUX_DIR)\/.vermagic/" include/kernel-defaults.mk
 echo "$(date +%s)" > version.date
 
+echo "== Maofan brand follows hostname live (header + sysauth)"
+# Argon already follows the hostname; Maofan read a fixed
+# maofan.main.brand_title instead. Point both templates at the
+# system hostname so renaming the router updates the brand on
+# refresh, no reboot (verified on the real device 2026-12-15).
+python3 - <<'PY'
+import re
+for name in ("header", "sysauth"):
+    path = f"package/feeds/kiddin9/luci-theme-maofan/ucode/template/themes/maofan/{name}.ut"
+    src = open(path).read()
+    new, n = re.subn(
+        r"uci\.get\(\s*'maofan'\s*,\s*'main'\s*,\s*'brand_title'\s*\)",
+        "uci.get('system', '@system[0]', 'hostname')", src)
+    assert n == 1, f"{path}: brand_title uci.get replaced {n} times"
+    open(path, "w").write(new)
+    print(f"maofan {name}.ut brand -> hostname")
+PY
+
+echo "== package manager: no auto opkg update on entry"
+# kiddin9's package-manager auto-clicks "Update lists" when the
+# lists are older than today. The user wants manual update only.
+python3 - <<'PY'
+path = "package/feeds/kiddin9/luci-app-package-manager/htdocs/luci-static/resources/view/package-manager.js"
+src = open(path).read()
+old = "return needUpdate && hasResolvContent;"
+new = "return false; /* Luban: no auto opkg update on entry, manual only */"
+assert src.count(old) == 1, "package-manager auto-update check not found"
+open(path, "w").write(src.replace(old, new, 1))
+print("package-manager auto update disabled")
+PY
+
+echo "== drop dead targets feed from distfeeds"
+# Kwrt publishes no targets/ramips/mt7621/packages feed (404,
+# verified 2026-12-15); the generated core line only makes
+# opkg update fail. Remove it from the generator.
+python3 - <<'PY'
+path = "include/feeds.mk"
+src = open(path).read()
+old = "  echo 'src/gz %d_core %U/targets/%S/packages'; \\\n"
+assert src.count(old) == 1, "feeds.mk core feed line not found"
+open(path, "w").write(src.replace(old, "", 1))
+print("dead targets feed removed from distfeeds generator")
+PY
+
+echo "== HomeProxy resource update: jsDelivr fallback when GitHub API unreachable"
+# update_resources.sh first queries api.github.com for the latest
+# commit; on the Luban that name does not even resolve, so all four
+# lists fail before any download. Fall back to downloading the
+# branch directly from jsDelivr, then via gh-proxy, replacing only
+# with a non-empty file.
+python3 - <<'PY'
+path = "package/feeds/kiddin9/luci-app-homeproxy/root/etc/homeproxy/scripts/update_resources.sh"
+src = open(path).read()
+
+old_fail = '''\tif [ -z "$list_sha" ] || [ -z "$list_ver" ]; then
+\t\tlog "[$(to_upper "$listtype")] Failed to get the latest version, please retry later."
+\t\treturn 1
+\tfi
+'''
+new_fail = '''\tif [ -z "$list_sha" ] || [ -z "$list_ver" ]; then
+\t\t# Luban fallback: GitHub API unreachable (name may not even
+\t\t# resolve); skip the version check and fetch the branch
+\t\t# directly from jsDelivr / gh-proxy below.
+\t\tlog "[$(to_upper "$listtype")] GitHub API unreachable, falling back to direct branch download."
+\t\tlist_sha="$listref"
+\t\tlist_ver="branch-$listref-$(date +%Y%m%d%H%M%S)"
+\tfi
+'''
+assert src.count(old_fail) == 1, "update_resources API-fail block not found"
+src = src.replace(old_fail, new_fail, 1)
+
+old_dl = '''\tif ! $wget "https://fastly.jsdelivr.net/gh/$listrepo@$list_sha/$listname" -O "$RUN_DIR/$listname" || [ ! -s "$RUN_DIR/$listname" ]; then
+\t\trm -f "$RUN_DIR/$listname"
+\t\tlog "[$(to_upper "$listtype")] Update failed."
+\t\treturn 1
+\tfi
+'''
+new_dl = '''\t# Luban fallback sources: jsDelivr branch, then gh-proxy raw.
+\tlocal dl_ok=0 dl_url
+\tfor dl_url in \\
+\t\t"https://fastly.jsdelivr.net/gh/$listrepo@$list_sha/$listname" \\
+\t\t"https://gh-proxy.com/https://raw.githubusercontent.com/$listrepo/$listref/$listname"; do
+\t\tif $wget "$dl_url" -O "$RUN_DIR/$listname" && [ -s "$RUN_DIR/$listname" ]; then
+\t\t\tdl_ok=1
+\t\t\tbreak
+\t\tfi
+\t\trm -f "$RUN_DIR/$listname"
+\tdone
+\tif [ "$dl_ok" != "1" ]; then
+\t\tlog "[$(to_upper "$listtype")] Update failed."
+\t\treturn 1
+\tfi
+'''
+assert src.count(old_dl) == 1, "update_resources download block not found"
+src = src.replace(old_dl, new_dl, 1)
+open(path, "w").write(src)
+print("homeproxy resource update fallback installed")
+PY
+sh -n package/feeds/kiddin9/luci-app-homeproxy/root/etc/homeproxy/scripts/update_resources.sh
+
 echo "== files overlay (fetch script, init, uci-defaults)"
 mkdir -p files
 cp -rf "$LUBAN/files/." files/
@@ -129,6 +229,8 @@ chmod +x files/usr/sbin/homeproxy-core-fetch \
 	files/usr/sbin/luban-tf-expand \
 	files/etc/init.d/luban-tf \
 	files/etc/hotplug.d/block/99-luban-tf \
+	files/usr/sbin/luban-gateway-adapt \
+	files/etc/init.d/luban-gateway \
 	files/etc/uci-defaults/99-zz-luban-settings
 
 echo "customizations applied"

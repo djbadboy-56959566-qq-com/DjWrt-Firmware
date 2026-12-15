@@ -1,0 +1,134 @@
+#!/bin/sh
+# luban-gateway-adapt -- adaptive LAN gateway for AP-style wiring.
+#
+# When the WAN port is down and the Luban LAN is plugged into an
+# upstream router (backend fixed in the upstream subnet, e.g.
+# 192.168.2.80), the router itself has no default route and cannot
+# reach the internet (opkg / HomeProxy core download fail) even though
+# clients behind it can. Derive the gateway from the LAN subnet:
+# probe <subnet>.1 first, then <subnet>.254, and set the reachable
+# one as network.lan.gateway. When WAN is up (normal main-router
+# mode) do nothing. The DHCP server is never touched: it stays on by
+# default so the Luban can serve as the main router.
+#
+# Dry-run for tests: LUBAN_GW_DRY_RUN=1 with LUBAN_GW_WAN_UP,
+# LUBAN_GW_LAN_IP, LUBAN_GW_LAN_PROTO, LUBAN_GW_CURRENT and
+# LUBAN_GW_REACHABLE (space-separated) prints the decision only.
+
+UCI_CMD="${LUBAN_GW_UCI_CMD:-uci}"
+PING_CMD="${LUBAN_GW_PING_CMD:-ping}"
+IP_CMD="${LUBAN_GW_IP_CMD:-ip}"
+UBUS_CMD="${LUBAN_GW_UBUS_CMD:-ubus}"
+
+log() {
+	logger -t luban-gateway "$*" 2>/dev/null
+}
+
+wan_up() {
+	if [ -n "${LUBAN_GW_WAN_UP:-}" ]; then
+		[ "$LUBAN_GW_WAN_UP" = "1" ]
+		return
+	fi
+	"$UBUS_CMD" call network.interface.wan status 2>/dev/null | \
+		grep -q '"up": *true'
+}
+
+lan_ip() {
+	if [ -n "${LUBAN_GW_LAN_IP:-}" ]; then
+		echo "$LUBAN_GW_LAN_IP"
+	else
+		"$UCI_CMD" -q get network.lan.ipaddr 2>/dev/null
+	fi
+}
+
+lan_proto() {
+	if [ -n "${LUBAN_GW_LAN_PROTO:-}" ]; then
+		echo "$LUBAN_GW_LAN_PROTO"
+	else
+		"$UCI_CMD" -q get network.lan.proto 2>/dev/null
+	fi
+}
+
+current_gateway() {
+	if [ -n "${LUBAN_GW_CURRENT:-}" ]; then
+		echo "$LUBAN_GW_CURRENT"
+	else
+		"$UCI_CMD" -q get network.lan.gateway 2>/dev/null
+	fi
+}
+
+reachable() {
+	if [ -n "${LUBAN_GW_REACHABLE:-}" ]; then
+		case " $LUBAN_GW_REACHABLE " in
+			*" $1 "*) return 0 ;;
+			*) return 1 ;;
+		esac
+	fi
+	"$PING_CMD" -c 1 -W 2 "$1" >/dev/null 2>&1
+}
+
+# Echo the decision: wan-up | skip | keep:<gw> | set:<gw> | none
+decide() {
+	if wan_up; then
+		echo "wan-up"
+		return
+	fi
+	local proto ip prefix cur cand
+	proto="$(lan_proto)"
+	# Only a static LAN address in an upstream subnet needs this;
+	# a DHCP LAN already received its gateway from upstream.
+	if [ -n "$proto" ] && [ "$proto" != "static" ]; then
+		echo "skip"
+		return
+	fi
+	ip="$(lan_ip)"
+	case "$ip" in
+		*.*.*.*) ;;
+		*) echo "skip"; return ;;
+	esac
+	prefix="${ip%.*}"
+	# The Luban itself is the .1 of its own subnet in main-router
+	# mode; never point the gateway at ourselves.
+	if [ "$ip" = "$prefix.1" ]; then
+		echo "skip"
+		return
+	fi
+	cur="$(current_gateway)"
+	if [ -n "$cur" ] && reachable "$cur"; then
+		echo "keep:$cur"
+		return
+	fi
+	for cand in "$prefix.1" "$prefix.254"; do
+		[ "$cand" = "$ip" ] && continue
+		if reachable "$cand"; then
+			echo "set:$cand"
+			return
+		fi
+	done
+	echo "none"
+}
+
+main() {
+	local decision gw dev
+	decision="$(decide)"
+	if [ -n "${LUBAN_GW_DRY_RUN:-}" ]; then
+		echo "$decision"
+		return 0
+	fi
+	case "$decision" in
+		set:*)
+			gw="${decision#set:}"
+			dev="$("$UCI_CMD" -q get network.lan.device 2>/dev/null)"
+			[ -n "$dev" ] || dev="br-lan"
+			"$UCI_CMD" set network.lan.gateway="$gw"
+			"$UCI_CMD" commit network
+			"$IP_CMD" route replace default via "$gw" dev "$dev" 2>/dev/null
+			log "adaptive gateway set to $gw (WAN down, LAN in upstream subnet)"
+			;;
+		*)
+			log "adaptive gateway: $decision, nothing to do"
+			;;
+	esac
+}
+
+main "$@"

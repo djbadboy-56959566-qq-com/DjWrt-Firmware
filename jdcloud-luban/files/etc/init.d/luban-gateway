@@ -1,0 +1,19 @@
+#!/bin/sh /etc/rc.common
+# luban-gateway -- adaptive LAN gateway at boot (AP-style wiring).
+# Backgrounded with a delay so the network is up and boot/LuCI are
+# never blocked. WAN up (main-router mode) = no-op. DHCP untouched.
+
+START=95
+STOP=10
+
+start() {
+	(sleep 10; /usr/sbin/luban-gateway-adapt) >/dev/null 2>&1 &
+}
+
+boot() {
+	start
+}
+
+stop() {
+	:
+}

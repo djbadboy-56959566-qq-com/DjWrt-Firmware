@@ -55,6 +55,8 @@ chmod +x openwrt/files/usr/sbin/homeproxy-core-fetch \
 	openwrt/files/usr/sbin/luban-tf-expand \
 	openwrt/files/etc/init.d/luban-tf \
 	openwrt/files/etc/hotplug.d/block/99-luban-tf \
+	openwrt/files/usr/sbin/luban-gateway-adapt \
+	openwrt/files/etc/init.d/luban-gateway \
 	openwrt/files/etc/uci-defaults/99-zz-luban-settings
 if [ "$VARIANT" = pure ]; then
 	rm -f openwrt/files/usr/sbin/homeproxy-core-fetch \

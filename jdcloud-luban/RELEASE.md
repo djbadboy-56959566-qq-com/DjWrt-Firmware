@@ -7,6 +7,10 @@
 - TF 卡自动扩容（两版都有）：插入空白 TF 卡自动分区格式化并把系统扩容到卡上（自动重启一次生效）；已扩容的卡插上直接用；卡里有数据的不会自动格式化，要先备份，再 SSH 执行 luban-tf-expand confirm-format 才会清空扩容
 - 去掉 ZeroTier、nano、wget-ssl、nginx+uwsgi、wifihistory、advancedplus、syscontrol、ds-lite、swconfig、coremark、htop；保留 fan、ext4/mmc 驱动、filemanager、bash、mwan3、wizard，后台用 uhttpd
 - 保留硬件流加速+fullcone、upnp、定时重启、dnsmasq-full、BBR、zram、WiFi
+- 默认主机名 Luban-Kwrt，Argon 与 Maofan 左上角品牌字跟随主机名，改主机名刷新即变
+- 默认 DNS 223.5.5.5 + 119.29.29.29；LAN 接上级路由当 AP 用时网关自动按网段填写，路由器自己也能上网下载；DHCP 默认开启，当主路由照常发地址
+- 软件包管理器打开不自动更新软件源，手动点才更新；默认源已去掉不存在的死源，更新不再报错
+- 下载内核版 HomeProxy 规则库更新加了直连兜底，GitHub 连不上也能更新
 - 默认 root/root，Argon 主题，Asia/Shanghai；设备标识 jdcloud,luban，可从现有 Kwrt 直接 sysupgrade
 
 使用方法：

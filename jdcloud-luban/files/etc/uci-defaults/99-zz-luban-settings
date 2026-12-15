@@ -1,11 +1,14 @@
 #!/bin/sh
-# JDCloud Luban defaults: Argon theme, flow offloading on, Asia/Shanghai.
+# JDCloud Luban defaults: Argon theme, hostname Luban-Kwrt, DNS
+# 223.5.5.5 + 119.29.29.29, flow offloading on, Asia/Shanghai.
 # Runs after my-default-settings' 99-default-settings (zz sorts last).
+# DHCP server stays ON by default (main-router use); the adaptive
+# gateway only fills network.lan.gateway when WAN is down.
 
 uci -q batch <<-EOF
 	set luci.main.mediaurlbase='/luci-static/argon'
 	set luci.main.lang='auto'
-	set system.@system[0].hostname='Kwrt'
+	set system.@system[0].hostname='Luban-Kwrt'
 	set system.@system[0].zonename='Asia/Shanghai'
 	set system.@system[0].timezone='CST-8'
 	set firewall.@defaults[0].flow_offloading='1'
@@ -15,6 +18,18 @@ uci -q batch <<-EOF
 	commit firewall
 EOF
 
+# Default DNS (both variants).
+uci -q delete network.lan.dns
+uci -q add_list network.lan.dns='223.5.5.5'
+uci -q add_list network.lan.dns='119.29.29.29'
+uci -q commit network
+
+# Kwrt publishes no targets/ramips/mt7621 packages feed (404); the
+# dead core line is removed at build time, this is a belt-and-braces
+# cleanup for retained configs.
+[ -f /etc/opkg/distfeeds.conf ] && \
+	sed -i '/targets\/ramips\/mt7621/d' /etc/opkg/distfeeds.conf
+
 # HomeProxy core fetcher must be executable and enabled at boot;
 # it downloads only when HomeProxy itself is enabled.
 chmod +x /usr/sbin/homeproxy-core-fetch /etc/init.d/homeproxy-core 2>/dev/null
@@ -23,5 +38,10 @@ chmod +x /usr/sbin/homeproxy-core-fetch /etc/init.d/homeproxy-core 2>/dev/null
 # TF card overlay auto-expansion (both variants).
 chmod +x /usr/sbin/luban-tf-expand /etc/init.d/luban-tf 2>/dev/null
 /etc/init.d/luban-tf enable 2>/dev/null
+
+# Adaptive LAN gateway (both variants): AP-style wiring only,
+# WAN-up main-router mode is a no-op, DHCP untouched.
+chmod +x /usr/sbin/luban-gateway-adapt /etc/init.d/luban-gateway 2>/dev/null
+/etc/init.d/luban-gateway enable 2>/dev/null
 
 exit 0

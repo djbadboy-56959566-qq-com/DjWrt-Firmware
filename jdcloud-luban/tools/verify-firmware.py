@@ -84,6 +84,8 @@ def main(path, variant="homeproxy"):
             ("TF expand script", present("usr/sbin/luban-tf-expand"), True),
             ("TF expand init", present("etc/init.d/luban-tf"), True),
             ("TF hotplug", present("hotplug.d/block/99-luban-tf"), True),
+            ("adaptive gateway script", present("usr/sbin/luban-gateway-adapt"), True),
+            ("adaptive gateway init", present("etc/init.d/luban-gateway"), True),
             ("mkfs.ext4", present("sbin/mkfs.ext4"), True),
             ("fdisk", present("sbin/fdisk") or present("bin/fdisk"), True),
             ("Dropbear SSH", present("usr/sbin/dropbear"), True),
@@ -93,10 +95,64 @@ def main(path, variant="homeproxy"):
             if got != want:
                 rc |= 1
 
+        # Content checks for the 2026-12-15 customization round:
+        # hostname/DNS defaults, Maofan brand follows hostname,
+        # dead targets feed gone, package manager no auto update,
+        # HomeProxy resource-update fallback (download variant).
+        rootfs = os.path.join(td, "rootfs")
+        subprocess.run(["unsquashfs", "-f", "-d", rootfs, sq],
+                       capture_output=True, text=True)
+
+        def read(rel):
+            try:
+                with open(os.path.join(rootfs, rel), errors="replace") as f:
+                    return f.read()
+            except OSError:
+                return ""
+
+        defaults = read("etc/uci-defaults/99-zz-luban-settings")
+        distfeeds = read("etc/opkg/distfeeds.conf")
+        maofan_header = read(
+            "usr/share/ucode/luci/template/themes/maofan/header.ut")
+        maofan_sysauth = read(
+            "usr/share/ucode/luci/template/themes/maofan/sysauth.ut")
+        pkg_mgr = read(
+            "www/luci-static/resources/view/package-manager.js")
+        hp_resources = read("etc/homeproxy/scripts/update_resources.sh")
+        content_checks = [
+            ("default hostname Luban-Kwrt",
+             "hostname='Luban-Kwrt'" in defaults),
+            ("default DNS 223.5.5.5", "223.5.5.5" in defaults),
+            ("default DNS 119.29.29.29", "119.29.29.29" in defaults),
+            ("Maofan header brand reads hostname",
+             "uci.get('system', '@system[0]', 'hostname')" in maofan_header
+             and "brand_title')" not in maofan_header),
+            ("Maofan sysauth brand reads hostname",
+             "uci.get('system', '@system[0]', 'hostname')" in maofan_sysauth
+             and "brand_title')" not in maofan_sysauth),
+            ("dead targets feed absent",
+             "targets/ramips/mt7621" not in distfeeds and distfeeds != ""),
+            ("package manager no auto update",
+             "no auto opkg update on entry" in pkg_mgr),
+            ("adaptive gateway enabled in defaults",
+             "luban-gateway enable" in defaults),
+        ]
+        if hp:
+            content_checks.append(
+                ("HomeProxy resource jsDelivr fallback",
+                 "falling back to direct branch download" in hp_resources
+                 and "gh-proxy.com/https://raw.githubusercontent.com"
+                 in hp_resources))
+        for name, ok in content_checks:
+            print(f"{'ok' if ok else 'FAIL'}: {name}")
+            rc |= 0 if ok else 1
+
         # Executable bits + placeholder vs real core.
         for line in listing.splitlines():
             if ("usr/sbin/homeproxy-core-fetch" in line or "etc/init.d/homeproxy-core" in line
-                    or "usr/sbin/luban-tf-expand" in line or "etc/init.d/luban-tf" in line):
+                    or "usr/sbin/luban-tf-expand" in line or "etc/init.d/luban-tf" in line
+                    or "usr/sbin/luban-gateway-adapt" in line
+                    or "etc/init.d/luban-gateway" in line):
                 mode = line.split()[0]
                 ok = "x" in mode
                 print(f"{'ok' if ok else 'FAIL'}: executable {line.strip()}")

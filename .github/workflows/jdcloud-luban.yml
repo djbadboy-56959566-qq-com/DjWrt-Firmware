@@ -53,6 +53,10 @@ jobs:
         run: |
           sh jdcloud-luban/tests/test-homeproxy-core-fetch.sh
           sh jdcloud-luban/tests/test-luban-tf-expand.sh
+          sh jdcloud-luban/tests/test-luban-gateway.sh
+          sh -n jdcloud-luban/files/usr/sbin/luban-gateway-adapt
+          sh -n jdcloud-luban/files/etc/init.d/luban-gateway
+          sh -n jdcloud-luban/files/etc/uci-defaults/99-zz-luban-settings
           sh -n jdcloud-luban/files/usr/sbin/luban-tf-expand
           sh -n jdcloud-luban/files/etc/init.d/luban-tf
           sh -n jdcloud-luban/files/etc/hotplug.d/block/99-luban-tf
