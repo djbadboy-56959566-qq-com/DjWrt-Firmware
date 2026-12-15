@@ -39,8 +39,8 @@ lua 兼容层保留，因为 timedreboot 是 lua 控制器。
 
 ## HomeProxy 内核
 
-sing-box-tiny 1.13.21，ipk 10,885,025 字节，
-SHA256 `799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94`。
+sing-box-tiny 1.13.21，ipk 10,885,024 字节，
+SHA256 `896789c69654e62a70216242de1a0faee84a0bee4a10a2e83de2c322c01f0825`。
 仅当 HomeProxy 开启时下载到内存 `/tmp/sing-box/` 并链接
 `/usr/bin/sing-box`；源顺序：Kwrt 官方源直连 → 本仓库 Release 镜像
 经 gh-proxy.com → gh.2i.gs → gh-proxy.org → ghfast.top 加速前缀。

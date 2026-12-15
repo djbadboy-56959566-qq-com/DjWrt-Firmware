@@ -45,7 +45,7 @@ jobs:
         run: |
           IPK="sing-box-tiny_1.13.21-r1_mipsel_24kc.ipk"
           curl -fL -o "/tmp/$IPK" "https://dl.openwrt.ai/releases/25.12/packages/mipsel_24kc/packages/$IPK"
-          echo "799637c6c698c5ce06b950fc2852f41148a9eff4a23abc4b52115f839dcfad94  /tmp/$IPK" | sha256sum -c -
+          echo "896789c69654e62a70216242de1a0faee84a0bee4a10a2e83de2c322c01f0825  /tmp/$IPK" | sha256sum -c -
           sed -i "s/jdcloud-luban-[0-9]\{8\}/jdcloud-luban-${BUILD_DATE}/" jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
           grep MIRROR_TAG jdcloud-luban/files/usr/sbin/homeproxy-core-fetch
 
