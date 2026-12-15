@@ -29,8 +29,29 @@ WORK="${1:-$PWD/build-work}"
 mkdir -p "$WORK/artifacts/$VARIANT"
 cd "$WORK"
 
-[ -d openwrt ] || git clone --depth 1 -b openwrt-25.12 https://github.com/openwrt/openwrt.git openwrt
-[ -d kwrt ] || git clone --depth 1 -b 25.12 https://github.com/kiddin9/Kwrt.git kwrt
+# The Actions cache restores only dl/.ccache/staging_dir inside
+# openwrt/, so the directory can exist without being a source tree.
+# Clone when feeds.conf.default is missing, preserving cached dirs.
+if [ ! -f openwrt/feeds.conf.default ]; then
+	rm -rf .cache-preserve
+	mkdir -p .cache-preserve
+	for d in dl .ccache staging_dir; do
+		[ -e "openwrt/$d" ] && mv "openwrt/$d" ".cache-preserve/$d"
+	done
+	rm -rf openwrt
+	git clone --depth 1 -b openwrt-25.12 https://github.com/openwrt/openwrt.git openwrt
+	for d in dl .ccache staging_dir; do
+		if [ -e ".cache-preserve/$d" ]; then
+			rm -rf "openwrt/$d"
+			mv ".cache-preserve/$d" "openwrt/$d"
+		fi
+	done
+	rmdir .cache-preserve 2>/dev/null || true
+fi
+if [ ! -f kwrt/devices/common/diy/package/base-files/files/etc/banner ]; then
+	rm -rf kwrt
+	git clone --depth 1 -b 25.12 https://github.com/kiddin9/Kwrt.git kwrt
+fi
 
 echo "== variant: $VARIANT"
 echo "== openwrt: $(git -C openwrt rev-parse --short HEAD)"
