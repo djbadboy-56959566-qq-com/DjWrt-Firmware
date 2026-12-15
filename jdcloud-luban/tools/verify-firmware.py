@@ -132,8 +132,10 @@ def main(path, variant="homeproxy"):
              and "brand_title')" not in maofan_sysauth),
             ("dead targets feed absent",
              "targets/ramips/mt7621" not in distfeeds and distfeeds != ""),
+            # LuCI minifies JS and strips comments, so check the
+            # auto-update return expression is gone instead.
             ("package manager no auto update",
-             "no auto opkg update on entry" in pkg_mgr),
+             pkg_mgr != "" and "return needUpdate" not in pkg_mgr),
             ("adaptive gateway enabled in defaults",
              "luban-gateway enable" in defaults),
         ]

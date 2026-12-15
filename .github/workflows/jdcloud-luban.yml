@@ -72,6 +72,7 @@ jobs:
             build-work/openwrt/staging_dir/toolchain-*
             build-work/openwrt/staging_dir/host
           key: luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config', 'jdcloud-luban/build.sh') }}-${{ github.run_id }}
+          save-always: true
           restore-keys: |
             luban-cache-${{ hashFiles('jdcloud-luban/config/jdcloud-luban.config', 'jdcloud-luban/build.sh') }}-
             luban-cache-
